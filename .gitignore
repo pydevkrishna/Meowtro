@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Raw downloaded GTFS archives (rebuildable via data-pipeline/build_metro_data.py)
+data-pipeline/raw/
+
+# Node / Expo
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/android/
+mobile/ios/
+mobile/.expo-verify/
+.vercel/
+*.apk
+*.aab
+*.jks
+*.keystore
+.DS_Store
