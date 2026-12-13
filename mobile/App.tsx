@@ -18,11 +18,7 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import {
-  DEFAULT_BACKEND_URL,
-  planRouteWithFallback,
-  syncBundleFromBackend,
-} from './src/api/client';
+import { DEFAULT_BACKEND_URL, planRouteWithFallback } from './src/api/client';
 import { ActiveAlarm, AlarmModal } from './src/components/AlarmModal';
 import { MetroMapView } from './src/components/MetroMapView';
 import { OpeningScreen } from './src/components/OpeningScreen';
@@ -43,7 +39,7 @@ Notifications.setNotificationHandler({
   }),
 });
 
-type TabKey = 'plan' | 'map' | 'stations' | 'sync';
+type TabKey = 'plan' | 'map' | 'stations';
 
 export default function App() {
   const theme = LIGHT_THEME;
@@ -87,16 +83,11 @@ export default function App() {
   const [activeAlarm, setActiveAlarm] = useState<ActiveAlarm | null>(null);
   const alarmTriggeredRef = useRef(false);
 
-  // Backend Sync state
-  const [backendUrl, setBackendUrl] = useState(DEFAULT_BACKEND_URL);
-  const [syncStatus, setSyncStatus] = useState<string>('');
-  const [syncing, setSyncing] = useState(false);
-
   const runSearch = async (fromId: string, toId: string, sun = isSunday, rrts = includeRrts) => {
     if (fromId === toId) return;
     setLoadingRoute(true);
     try {
-      const res = await planRouteWithFallback(backendUrl, fromId, toId, sun, rrts);
+      const res = await planRouteWithFallback(DEFAULT_BACKEND_URL, fromId, toId, sun, rrts);
       setRouteResult(res);
       const f = offlineMetro.stationsById[fromId];
       const t = offlineMetro.stationsById[toId];
@@ -277,23 +268,6 @@ export default function App() {
     selectedMode === 'min_time'
       ? routeResult?.min_time ?? null
       : routeResult?.min_interchange ?? null;
-
-  const handleSync = async () => {
-    setSyncing(true);
-    setSyncStatus('');
-    try {
-      const res = await syncBundleFromBackend(backendUrl);
-      setSyncStatus(
-        res.updated
-          ? `Updated to dataset ${res.version}`
-          : `Already up to date (${res.version})`
-      );
-    } catch (err) {
-      setSyncStatus(`Sync failed: ${err instanceof Error ? err.message : 'Network error'}`);
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   return (
     <SafeAreaProvider>
@@ -649,72 +623,6 @@ export default function App() {
                 />
               </View>
             )}
-
-            {tab === 'sync' && (
-              <ScrollView contentContainerStyle={styles.scrollPad}>
-                <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                  <Text style={[styles.sectionHeader, { color: theme.text }]}>
-                    Backend Data Sync
-                  </Text>
-                  <Text style={[styles.mutedBody, { color: theme.textMuted }]}>
-                    Once you deploy your FastAPI backend on a free host (like Render or Koyeb),
-                    paste its URL below to pull updated timetables, platforms, or fares without
-                    rebuilding the APK.
-                  </Text>
-                  <TextInput
-                    value={backendUrl}
-                    onChangeText={setBackendUrl}
-                    placeholder="https://your-meowtro-api.onrender.com"
-                    placeholderTextColor={theme.textDim}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[
-                      styles.urlInput,
-                      {
-                        backgroundColor: theme.surfaceAlt,
-                        borderColor: theme.border,
-                        color: theme.text,
-                      },
-                    ]}
-                  />
-                  <TouchableOpacity
-                    style={[styles.searchBtn, { backgroundColor: theme.accent }]}
-                    onPress={handleSync}
-                    disabled={syncing}
-                  >
-                    {syncing ? (
-                      <ActivityIndicator color={theme.btnText} />
-                    ) : (
-                      <>
-                        <Ionicons name="cloud-download-outline" size={18} color={theme.btnText} />
-                        <Text style={[styles.searchBtnText, { color: theme.btnText }]}>
-                          Check & Sync Dataset
-                        </Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                  {!!syncStatus && (
-                    <Text style={[styles.syncStatus, { color: theme.success }]}>{syncStatus}</Text>
-                  )}
-                </View>
-
-                <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                  <Text style={[styles.sectionHeader, { color: theme.text }]}>
-                    Dataset Info
-                  </Text>
-                  <Text style={[styles.mutedBody, { color: theme.textMuted }]}>
-                    Version: {offlineMetro.bundle.version}
-                  </Text>
-                  <Text style={[styles.mutedBody, { color: theme.textMuted }]}>
-                    Stations: {offlineMetro.bundle.stations.length} · Lines:{' '}
-                    {offlineMetro.bundle.lines.length}
-                  </Text>
-                  <Text style={[styles.mutedBody, { color: theme.textMuted }]}>
-                    Validity: {offlineMetro.bundle.valid_from} → {offlineMetro.bundle.valid_to}
-                  </Text>
-                </View>
-              </ScrollView>
-            )}
           </View>
 
           {/* Bottom Navigation */}
@@ -729,7 +637,6 @@ export default function App() {
                 ['plan', 'Plan', 'navigate-outline'],
                 ['map', 'Map', 'map-outline'],
                 ['stations', 'Stations', 'train-outline'],
-                ['sync', 'Settings', 'options-outline'],
               ] as [TabKey, string, keyof typeof Ionicons.glyphMap][]
             ).map(([key, label, icon]) => {
               const active = tab === key;
@@ -986,21 +893,6 @@ const styles = StyleSheet.create({
   },
   miniPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   miniPillText: { fontSize: 10, fontWeight: '800' },
-  card: {
-    borderRadius: 22,
-    padding: 16,
-    borderWidth: 1,
-    gap: 12,
-  },
-  mutedBody: { fontSize: 13, lineHeight: 19 },
-  urlInput: {
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 13,
-  },
-  syncStatus: { fontSize: 13, fontWeight: '700' },
   tabBar: {
     flexDirection: 'row',
     borderTopWidth: 1,
